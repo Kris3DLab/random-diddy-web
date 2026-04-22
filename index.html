@@ -1,1 +1,790 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>ZombieSlayer RPG</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Creepster&family=Share+Tech+Mono&display=swap');
+:root{
+  --blood:#c0392b; --dark:#08090c; --panel:#10131a; --panel2:#161a24;
+  --border:#252a36; --green:#39ff14; --amber:#ffb300; --gem:#a855f7;
+  --text:#d0d8e4; --dim:#4a5260; --gold:#ffd700;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{
+  background:var(--dark); color:var(--text);
+  font-family:'Share Tech Mono',monospace;
+  display:flex; flex-direction:column; align-items:center;
+  min-height:100vh; overflow:hidden;
+}
+body::before{
+  content:''; position:fixed; inset:0; pointer-events:none; z-index:9999;
+  background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,0.06) 2px,rgba(0,0,0,0.06) 4px);
+}
+/* HEADER */
+#header{
+  display:flex; align-items:center; gap:20px;
+  padding:8px 18px 4px; width:100%;
+  border-bottom:1px solid var(--border);
+}
+h1{font-family:'Creepster',cursive;font-size:1.9rem;color:var(--blood);
+   text-shadow:0 0 16px rgba(192,57,43,.7);letter-spacing:3px;animation:flicker 5s infinite;}
+@keyframes flicker{0%,94%,100%{opacity:1}95%{opacity:.5}96%{opacity:1}98%{opacity:.3}99%{opacity:1}}
+.currency{
+  display:flex;align-items:center;gap:6px;
+  background:var(--panel);border:1px solid var(--border);
+  padding:4px 12px;border-radius:4px;font-size:.82rem;
+}
+.currency .lbl{color:var(--dim);font-size:.65rem;}
+#gemCount{color:var(--gem)!important;font-weight:bold;}
+/* LAYOUT */
+#wrapper{display:flex;gap:11px;padding:7px 10px 8px;align-items:flex-start;}
+/* CANVAS */
+#gameCanvas{display:block;border:2px solid var(--border);
+  box-shadow:0 0 28px rgba(192,57,43,.12);image-rendering:pixelated;}
+#canvasWrap{position:relative;}
+#waveLabel{
+  position:absolute;top:7px;left:50%;transform:translateX(-50%);
+  font-family:'Creepster',cursive;font-size:1.1rem;color:var(--blood);
+  text-shadow:0 0 10px rgba(192,57,43,.8);pointer-events:none;letter-spacing:3px;
+}
+/* PANELS */
+.panel{width:195px;background:var(--panel);border:1px solid var(--border);padding:11px;font-size:.75rem;flex-shrink:0;}
+.panel h2{font-family:'Creepster',cursive;color:var(--blood);font-size:.95rem;letter-spacing:2px;
+  margin-bottom:7px;border-bottom:1px solid var(--border);padding-bottom:4px;}
+.stat-row{display:flex;justify-content:space-between;margin-bottom:5px;color:var(--dim);}
+.stat-row span:last-child{color:var(--text);}
+.bar-wrap{background:#1a1e28;border:1px solid var(--border);height:8px;margin-bottom:6px;}
+.bar-fill{height:100%;transition:width .3s;}
+#hpBar{background:linear-gradient(90deg,#7b0000,var(--blood));}
+#xpBar{background:linear-gradient(90deg,#004080,#007bff);}
+#stBar{background:linear-gradient(90deg,#1a5c1a,var(--green));}
+.panel-sep{border:none;border-top:1px solid var(--border);margin:7px 0;}
+#logBox{height:130px;overflow-y:auto;font-size:.67rem;color:var(--dim);line-height:1.65;}
+#logBox div{border-bottom:1px solid #181c24;padding:2px 0;}
+#logBox .dmg{color:var(--blood);}
+#logBox .heal{color:var(--green);}
+#logBox .info{color:var(--amber);}
+#logBox .lvl{color:#c084fc;font-weight:bold;}
+#logBox .shop{color:var(--gold);}
+.key{display:inline-block;background:#1a1e28;border:1px solid var(--border);
+  color:var(--text);padding:1px 5px;border-radius:3px;font-size:.6rem;}
+/* EQUIPPED */
+.eq-row{display:flex;align-items:center;gap:6px;padding:4px 5px;margin-bottom:3px;
+  background:var(--panel2);border:1px solid var(--border);border-radius:3px;}
+.eq-icon{font-size:1rem;width:18px;text-align:center;}
+.eq-info .eq-name{color:var(--text);font-size:.7rem;}
+.eq-info .eq-stat{color:var(--amber);font-size:.61rem;}
+/* OVERLAYS */
+.overlay{
+  position:absolute;inset:0;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;
+  background:rgba(0,0,0,.88);z-index:50;
+}
+.overlay h2{font-family:'Creepster',cursive;font-size:2.5rem;color:var(--blood);
+  text-shadow:0 0 28px var(--blood);margin-bottom:8px;}
+.overlay p{color:var(--dim);font-size:.77rem;margin-bottom:5px;}
+button.rpg-btn{
+  margin-top:12px;background:transparent;border:2px solid var(--blood);color:var(--blood);
+  font-family:'Share Tech Mono',monospace;font-size:.8rem;letter-spacing:2px;
+  padding:7px 22px;cursor:pointer;transition:all .2s;
+}
+button.rpg-btn:hover{background:var(--blood);color:#fff;box-shadow:0 0 16px var(--blood);}
+/* LEVEL-UP */
+#levelUpScreen{display:none;}
+#levelUpScreen h2{color:var(--gem)!important;text-shadow:0 0 28px var(--gem)!important;}
+.gem-reward{
+  display:flex;align-items:center;gap:10px;margin:14px 0 4px;
+  font-size:2rem;color:var(--gem);
+  animation:gemPop .5s cubic-bezier(.34,1.56,.64,1);
+}
+@keyframes gemPop{0%{transform:scale(0) rotate(-15deg)}100%{transform:scale(1) rotate(0)}}
+.gem-reward .gem-txt{font-size:.88rem;color:var(--text);}
+.lvl-btns{display:flex;gap:10px;margin-top:6px;}
+/* SHOP MODAL */
+#shopModal{
+  display:none;position:fixed;inset:0;z-index:200;
+  background:rgba(0,0,0,.93);align-items:center;justify-content:center;
+}
+#shopModal.open{display:flex;}
+#shopBox{
+  background:var(--panel);border:2px solid var(--gem);
+  box-shadow:0 0 50px rgba(168,85,247,.4);
+  padding:22px;width:720px;max-width:96vw;max-height:88vh;overflow-y:auto;position:relative;
+}
+#shopBox h2{font-family:'Creepster',cursive;color:var(--gem);font-size:1.7rem;
+  letter-spacing:3px;margin-bottom:3px;text-shadow:0 0 20px rgba(168,85,247,.7);}
+.shop-balance{color:var(--gem);font-size:.82rem;margin-bottom:14px;}
+.shop-tabs{display:flex;gap:7px;margin-bottom:14px;}
+.shop-tab{background:var(--panel2);border:1px solid var(--border);color:var(--dim);
+  font-family:'Share Tech Mono',monospace;font-size:.72rem;padding:5px 13px;
+  cursor:pointer;letter-spacing:1px;transition:all .2s;}
+.shop-tab.active{border-color:var(--gem);color:var(--gem);}
+.shop-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;}
+.shop-item{
+  background:var(--panel2);border:1px solid var(--border);padding:11px;
+  cursor:pointer;transition:all .2s;display:flex;flex-direction:column;
+  align-items:center;text-align:center;position:relative;
+}
+.shop-item:hover:not(.owned):not(.cantafford){border-color:var(--gem);box-shadow:0 0 12px rgba(168,85,247,.25);}
+.shop-item.owned{border-color:#1e3a1e;cursor:default;}
+.shop-item.equipped-item{border-color:var(--amber)!important;box-shadow:0 0 8px rgba(255,179,0,.2)!important;}
+.shop-item.cantafford{opacity:.4;cursor:not-allowed;}
+.item-icon{font-size:1.9rem;margin-bottom:5px;}
+.item-name{color:var(--text);font-size:.73rem;font-weight:bold;margin-bottom:3px;}
+.item-desc{color:var(--dim);font-size:.6rem;line-height:1.5;margin-bottom:7px;}
+.item-stats{font-size:.63rem;color:var(--amber);margin-bottom:7px;line-height:1.6;}
+.item-badge{position:absolute;top:5px;right:5px;font-size:.52rem;
+  padding:2px 4px;border-radius:2px;font-family:'Share Tech Mono',monospace;letter-spacing:1px;}
+.badge-owned{background:#1a3a1a;color:var(--green);}
+.badge-eq{background:#3a3010;color:var(--amber);}
+.badge-rare{background:#1a0a3a;color:var(--gem);}
+.badge-epic{background:#2a0820;color:#ff6bff;}
+#shopClose{position:absolute;top:10px;right:12px;background:transparent;
+  border:1px solid var(--border);color:var(--dim);font-family:'Share Tech Mono',monospace;
+  font-size:.72rem;padding:3px 9px;cursor:pointer;}
+#shopClose:hover{border-color:var(--blood);color:var(--blood);}
+.shop-btn{width:100%;margin-top:auto;background:transparent;border:1px solid var(--gem);
+  color:var(--gem);font-family:'Share Tech Mono',monospace;font-size:.62rem;
+  padding:5px;cursor:pointer;letter-spacing:1px;transition:all .15s;}
+.shop-btn:hover:not(:disabled){background:var(--gem);color:#fff;}
+.shop-btn.eq-btn{border-color:var(--amber);color:var(--amber);}
+.shop-btn.eq-btn:hover{background:var(--amber);color:#000;}
+.shop-btn.eqd-btn{border-color:var(--green);color:var(--green);cursor:default;}
+</style>
+</head>
+<body>
 
+<!-- HEADER -->
+<div id="header">
+  <h1>☠ ZOMBIE SLAYER</h1>
+  <div class="currency">
+    <span style="font-size:1.1rem">💎</span>
+    <span id="gemCount">0</span>
+    <span class="lbl">GEM</span>
+  </div>
+  <div style="flex:1"></div>
+  <button class="rpg-btn" style="margin-top:0;font-size:.7rem;padding:5px 16px;border-color:var(--gem);color:var(--gem)"
+    onclick="openShop()">🛒 BOLT &nbsp;<kbd style="font-size:.6rem;opacity:.6">[B]</kbd></button>
+</div>
+
+<div id="wrapper">
+
+  <!-- LEFT -->
+  <div class="panel">
+    <h2>📊 STATS</h2>
+    <div class="stat-row"><span>HP</span><span id="hpVal">100/100</span></div>
+    <div class="bar-wrap"><div class="bar-fill" id="hpBar" style="width:100%"></div></div>
+    <div class="stat-row"><span>XP</span><span id="xpVal">0/100</span></div>
+    <div class="bar-wrap"><div class="bar-fill" id="xpBar" style="width:0%"></div></div>
+    <div class="stat-row"><span>Stamina</span><span id="stVal">100</span></div>
+    <div class="bar-wrap"><div class="bar-fill" id="stBar" style="width:100%"></div></div>
+    <hr class="panel-sep">
+    <div class="stat-row"><span>Szint</span><span id="lvlVal">1</span></div>
+    <div class="stat-row"><span>Sebzés</span><span id="dmgVal">15</span></div>
+    <div class="stat-row"><span>Sebesség</span><span id="spdVal">3.0</span></div>
+    <div class="stat-row"><span>Tűzgyak</span><span id="rateVal">0.35s</span></div>
+    <div class="stat-row"><span>Ölt zombik</span><span id="killVal">0</span></div>
+    <div class="stat-row"><span>Hullám</span><span id="waveVal">1</span></div>
+    <hr class="panel-sep">
+    <h2>📜 NAPLÓ</h2>
+    <div id="logBox"></div>
+  </div>
+
+  <!-- CANVAS -->
+  <div id="canvasWrap">
+    <canvas id="gameCanvas" width="670" height="480"></canvas>
+    <div id="waveLabel">HULLÁM 1</div>
+
+    <div class="overlay" id="startScreen">
+      <h2>☠ ZOMBIE SLAYER</h2>
+      <p>Öld meg a zombikat, gyűjts Gemet, fejleszd a karaktered!</p>
+      <p style="color:var(--gem);font-size:.82rem;margin:8px 0">💎 Szintlépésnél és ölésnél is kapsz Gemet!</p>
+      <p style="font-size:.72rem;color:var(--dim)">Költsd el a Boltban fegyverekre, páncélra és egyebekre!</p>
+      <button class="rpg-btn" onclick="startGame()">▶  JÁTÉK INDÍTÁSA</button>
+      <p style="font-size:.62rem;color:#2a2e38;margin-top:10px">WASD/Nyilak=mozgás · SPACE=lövés · E=gyógyítás · B=bolt</p>
+    </div>
+
+    <div class="overlay" id="levelUpScreen" style="display:none">
+      <h2 style="color:var(--gem);text-shadow:0 0 28px var(--gem)">⭐ SZINTLÉPÉS!</h2>
+      <p id="lvlUpInfo" style="color:var(--amber);font-size:.88rem"></p>
+      <div class="gem-reward">💎 <span id="lvlGemAmt" class="gem-txt"></span></div>
+      <p style="font-size:.68rem;color:var(--dim)">Nyisd meg a boltot és költsd el a gemjeid!</p>
+      <div class="lvl-btns">
+        <button class="rpg-btn" style="border-color:var(--gem);color:var(--gem)" onclick="openShopFromLvl()">💎 BOLT</button>
+        <button class="rpg-btn" onclick="closeLevelUp()">▶ FOLYTATÁS</button>
+      </div>
+    </div>
+
+    <div class="overlay" id="gameOver" style="display:none">
+      <h2>💀 MEGHALTÁL</h2>
+      <p id="goStats"></p>
+      <button class="rpg-btn" onclick="startGame()">↺  ÚJRA</button>
+    </div>
+  </div>
+
+  <!-- RIGHT -->
+  <div class="panel">
+    <h2>⚔ FELSZERELÉS</h2>
+    <div id="equippedBox">
+      <div class="eq-row"><span class="eq-icon">🔫</span><div class="eq-info"><div class="eq-name" id="eq-weapon">Pisztoly</div><div class="eq-stat" id="eq-weapon-stat">Seb:15 | 0.35s</div></div></div>
+      <div class="eq-row"><span class="eq-icon">🛡</span><div class="eq-info"><div class="eq-name" id="eq-armor">Nincs páncél</div><div class="eq-stat" id="eq-armor-stat">Véd:0 | +0HP</div></div></div>
+      <div class="eq-row"><span class="eq-icon">👟</span><div class="eq-info"><div class="eq-name" id="eq-boots">Alap cipő</div><div class="eq-stat" id="eq-boots-stat">Seb:3.0</div></div></div>
+      <div class="eq-row"><span class="eq-icon">✨</span><div class="eq-info"><div class="eq-name" id="eq-special">Nincs</div><div class="eq-stat" id="eq-special-stat">—</div></div></div>
+    </div>
+    <hr class="panel-sep">
+    <h2>🎮 IRÁNYÍTÁS</h2>
+    <div style="font-size:.67rem;color:var(--dim);line-height:1.9">
+      <span class="key">W</span><span class="key">A</span><span class="key">S</span><span class="key">D</span> Mozgás<br>
+      <span class="key">SPACE</span> Lövés<br>
+      <span class="key">E</span> Gyógyítás<br>
+      <span class="key">B</span> Bolt megnyit<br>
+    </div>
+    <hr class="panel-sep">
+    <h2>🏆 REKORD</h2>
+    <div class="stat-row"><span>Max ölt</span><span id="bestKill">0</span></div>
+    <div class="stat-row"><span>Max szint</span><span id="bestLvl">1</span></div>
+    <div class="stat-row"><span>Max Gem</span><span id="bestGem">0</span></div>
+  </div>
+</div>
+
+<!-- SHOP -->
+<div id="shopModal">
+  <div id="shopBox">
+    <h2>💎 BOLT</h2>
+    <div class="shop-balance">Egyenleged: <b id="shopGemDisplay" style="color:var(--gem)">0</b> 💎 Gem</div>
+    <button id="shopClose" onclick="closeShop()">✕ BEZÁR</button>
+    <div class="shop-tabs">
+      <button class="shop-tab active" onclick="switchTab('weapons')">⚔ Fegyverek</button>
+      <button class="shop-tab" onclick="switchTab('armor')">🛡 Páncél</button>
+      <button class="shop-tab" onclick="switchTab('boots')">👟 Cipők</button>
+      <button class="shop-tab" onclick="switchTab('special')">✨ Különleges</button>
+    </div>
+    <div class="shop-grid" id="shopGrid"></div>
+  </div>
+</div>
+
+<script>
+// ══════════════════════════════════════════════
+//  CATALOGUE
+// ══════════════════════════════════════════════
+const SHOP={
+  weapons:[
+    {id:'pistol',   name:'Pisztoly',    icon:'🔫',desc:'Alap fegyver, megbízható.',                   cost:0,  rarity:'',    dmg:15,rate:.35,bullets:1,special:null},
+    {id:'shotgun',  name:'Sörétes',     icon:'💥',desc:'3 golyó szétszóródva, közelről brutális.',    cost:30, rarity:'rare',dmg:22,rate:.7, bullets:3,special:'shotgun'},
+    {id:'uzi',      name:'Uzi',         icon:'🔥',desc:'Villámgyors tüzelés, kisebb sebzés.',         cost:45, rarity:'rare',dmg:10,rate:.14,bullets:1,special:null},
+    {id:'sniper',   name:'Sniper',      icon:'🎯',desc:'Hatalmas sebzés, átfúr a zombin.',            cost:60, rarity:'epic',dmg:65,rate:1.2,bullets:1,special:'pierce'},
+    {id:'launcher', name:'Gránátvető',  icon:'💣',desc:'Robbanós lövedék, területi sebzés.',          cost:90, rarity:'epic',dmg:45,rate:1.1,bullets:1,special:'explode'},
+    {id:'minigun',  name:'Minigun',     icon:'⚙️',desc:'Brutálisan gyors tüzelés!',                  cost:130,rarity:'epic',dmg:12,rate:.09,bullets:1,special:null},
+  ],
+  armor:[
+    {id:'none',     name:'Nincs páncél',icon:'👕',desc:'Semmi védelem.',                              cost:0,  rarity:'',    armor:0, hpBonus:0},
+    {id:'leather',  name:'Bőrpáncél',   icon:'🥋',desc:'Könnyű, kis védelem.',                        cost:20, rarity:'',    armor:2, hpBonus:20},
+    {id:'chainmail',name:'Láncing',     icon:'⛓',desc:'Közepes védelem, +50 HP.',                    cost:50, rarity:'rare',armor:5, hpBonus:50},
+    {id:'plate',    name:'Lemezvért',   icon:'🛡',desc:'Erős védelem, +100 HP.',                      cost:85, rarity:'epic',armor:10,hpBonus:100},
+    {id:'nano',     name:'Nano páncél', icon:'🔮',desc:'+80 HP és visszaver 15% sebzést.',            cost:120,rarity:'epic',armor:8, hpBonus:80,special:'reflect'},
+  ],
+  boots:[
+    {id:'basic',   name:'Alap cipő',   icon:'👟',desc:'Alap mozgássebesség.',                        cost:0,  rarity:'',    speed:3.0},
+    {id:'running', name:'Futócipő',    icon:'🏃',desc:'Kicsit gyorsabb mozgás.',                     cost:25, rarity:'',    speed:3.8},
+    {id:'rocket',  name:'Rakétacipő',  icon:'🚀',desc:'Nagyon gyors!',                               cost:55, rarity:'rare',speed:4.7},
+    {id:'shadow',  name:'Árnyékcipő',  icon:'👻',desc:'Szupergyors + Dash képesség.',                cost:100,rarity:'epic',speed:5.3,special:'dash'},
+  ],
+  special:[
+    {id:'none_sp', name:'Nincs',        icon:'—', desc:'Nincs különleges.',                           cost:0,  rarity:'',    effect:null},
+    {id:'medkit',  name:'Elsősegély',   icon:'💊',desc:'Gyógyítás háromszor annyi HP-t ad.',          cost:35, rarity:'rare',effect:'healboost'},
+    {id:'magnet',  name:'Gem Mágnes',   icon:'🧲',desc:'+50% Gem minden ölésnél.',                   cost:40, rarity:'rare',effect:'gemmagnet'},
+    {id:'shield',  name:'Energiapajzs', icon:'🔵',desc:'10mp-enként felszív egy találatot.',          cost:70, rarity:'epic',effect:'shield'},
+    {id:'rage',    name:'Dühöngés',     icon:'😤',desc:'10mp-enként 3s berzerker mód aktivál.',       cost:95, rarity:'epic',effect:'rage'},
+    {id:'vampire', name:'Vérszívás',    icon:'🧛',desc:'Minden ölésnél +5 HP visszatölt.',            cost:110,rarity:'epic',effect:'vampire'},
+  ]
+};
+
+const SPECIAL_LABELS={
+  shotgun:'Sörétes szórás',pierce:'Átfúr zombin',explode:'Robbanás',
+  reflect:'15% visszaver',dash:'Dash képesség',healboost:'3× gyógyítás',
+  gemmagnet:'+50% Gem',shield:'Golyóálló pajzs',rage:'Berzerker mód',vampire:'Vérszívás +5HP'
+};
+
+// ══════════════════════════════════════════════
+//  GAME CORE
+// ══════════════════════════════════════════════
+const canvas=document.getElementById('gameCanvas');
+const ctx=canvas.getContext('2d');
+const W=canvas.width,H=canvas.height;
+const imgPlayer=new Image(); imgPlayer.src='player.png';
+const imgZombie=new Image(); imgZombie.src='zombie.png';
+
+let state=null,keys={},bullets=[],zombies=[],particles=[],floats=[];
+let animId=null,shopPaused=false,currentTab='weapons';
+let gems=0,bestKill=0,bestLvl=1,bestGem=0;
+
+let inv={
+  owned:{weapons:['pistol'],armor:['none'],boots:['basic'],special:['none_sp']},
+  equipped:{weapons:'pistol',armor:'none',boots:'basic',special:'none_sp'}
+};
+
+const getW=()=>SHOP.weapons.find(x=>x.id===inv.equipped.weapons);
+const getA=()=>SHOP.armor.find(x=>x.id===inv.equipped.armor);
+const getB=()=>SHOP.boots.find(x=>x.id===inv.equipped.boots);
+const getSp=()=>SHOP.special.find(x=>x.id===inv.equipped.special);
+
+function startGame(){
+  ['startScreen','gameOver','levelUpScreen'].forEach(id=>{
+    const el=document.getElementById(id);
+    el.style.display=id==='startScreen'?'none':'none';
+  });
+  closeShop();
+  if(animId) cancelAnimationFrame(animId);
+  keys={};bullets=[];zombies=[];particles=[];floats=[];shopPaused=false;
+
+  const w=getW(),a=getA(),b=getB();
+  state={
+    px:W/2,py:H/2,
+    hp:100+(a.hpBonus||0),maxHp:100+(a.hpBonus||0),
+    xp:0,xpNext:100,stamina:100,maxSt:100,
+    level:1,damage:w.dmg,fireRate:w.rate,speed:b.speed,
+    kills:0,wave:1,waveTimer:0,waveDelay:4,
+    shootCooldown:0,healCooldown:0,invincible:0,
+    shieldUp:false,shieldCool:0,
+    rageCool:0,rageActive:0,
+    running:true,lastTime:performance.now()
+  };
+  spawnWave(1); updateUI(); updateEquippedPanel();
+  loop(performance.now());
+}
+
+// ── wave ──
+function spawnWave(wave){
+  const n=3+wave*2;
+  for(let i=0;i<n;i++){
+    const side=Math.floor(Math.random()*4);
+    let x,y;
+    if(side===0){x=Math.random()*W;y=-44;}
+    else if(side===1){x=W+44;y=Math.random()*H;}
+    else if(side===2){x=Math.random()*W;y=H+44;}
+    else{x=-44;y=Math.random()*H;}
+    const hp=30+wave*12;
+    zombies.push({x,y,hp,maxHp:hp,speed:.65+wave*.1+Math.random()*.28,w:48,h:48,atk:5+wave,atkCool:0,hitFlash:0});
+  }
+  log(`🧟 ${n} zombi érkezett! (Hullám ${wave})`,'info');
+  document.getElementById('waveLabel').textContent=`HULLÁM ${wave}`;
+}
+
+// ── loop ──
+function loop(ts){
+  const dt=Math.min((ts-state.lastTime)/1000,.05);
+  state.lastTime=ts;
+  if(!state.running||shopPaused){animId=requestAnimationFrame(loop);return;}
+  update(dt);draw();updateUI();
+  animId=requestAnimationFrame(loop);
+}
+
+// ── update ──
+function update(dt){
+  const s=state;
+  s.stamina=Math.min(s.maxSt,s.stamina+15*dt);
+
+  // rage
+  if(s.rageActive>0) s.rageActive-=dt;
+  if(s.rageCool>0) s.rageCool-=dt;
+  if(getSp().effect==='rage'&&s.rageCool<=0&&s.rageActive<=0){
+    s.rageActive=3;s.rageCool=10;
+    spawnFloat(s.px,s.py-40,'😤 RAGE!','#ff4400');
+    log('😤 Berzerker mód!','info');
+  }
+  // shield regen
+  if(getSp().effect==='shield'&&!s.shieldUp&&s.shieldCool<=0){
+    s.shieldUp=true; spawnFloat(s.px,s.py-36,'🔵 PAJZS!','#4af');
+  }
+  if(s.shieldCool>0) s.shieldCool-=dt;
+
+  // movement
+  let dx=0,dy=0;
+  if(keys['ArrowUp']||keys['w']||keys['W']) dy=-1;
+  if(keys['ArrowDown']||keys['s']||keys['S']) dy=1;
+  if(keys['ArrowLeft']||keys['a']||keys['A']) dx=-1;
+  if(keys['ArrowRight']||keys['d']||keys['D']) dx=1;
+  if(dx&&dy){dx*=.707;dy*=.707;}
+  const spd=s.speed*(s.rageActive>0?1.3:1);
+  s.px=Math.max(22,Math.min(W-22,s.px+dx*spd*60*dt));
+  s.py=Math.max(22,Math.min(H-22,s.py+dy*spd*60*dt));
+
+  if(s.shootCooldown>0) s.shootCooldown-=dt;
+  if(s.healCooldown>0)  s.healCooldown-=dt;
+  if(s.invincible>0)    s.invincible-=dt;
+
+  if(keys[' ']&&s.shootCooldown<=0){
+    const fr=s.fireRate*(s.rageActive>0?.5:1);
+    shoot(); s.shootCooldown=fr;
+  }
+  if((keys['e']||keys['E'])&&s.healCooldown<=0&&s.hp<s.maxHp){
+    const base=25*(getSp().effect==='healboost'?3:1);
+    const heal=Math.min(base,s.maxHp-s.hp);
+    s.hp+=heal; s.healCooldown=3;
+    spawnFloat(s.px,s.py-30,`+${heal} HP`,'#39ff14');
+    log(`💊 Gyógyítás: +${Math.round(heal)} HP`,'heal');
+  }
+
+  // bullets
+  bullets=bullets.filter(b=>{
+    b.x+=b.vx*60*dt; b.y+=b.vy*60*dt; b.life-=dt;
+    return b.life>0&&b.x>-20&&b.x<W+20&&b.y>-20&&b.y<H+20;
+  });
+
+  // zombies
+  zombies.forEach(z=>{
+    if(z.hitFlash>0) z.hitFlash-=dt;
+    const ddx=s.px-z.x,ddy=s.py-z.y,dist=Math.sqrt(ddx*ddx+ddy*ddy)||1;
+    z.x+=(ddx/dist)*z.speed*60*dt;
+    z.y+=(ddy/dist)*z.speed*60*dt;
+
+    if(dist<30&&z.atkCool<=0&&s.invincible<=0){
+      if(s.shieldUp){
+        s.shieldUp=false;s.shieldCool=10;z.atkCool=1;
+        spawnFloat(s.px,s.py-32,'🔵 PAJZS FELFOGTA!','#4af');
+      } else {
+        const arm=getA().armor||0;
+        const dmg=Math.max(1,z.atk-arm);
+        s.hp-=dmg;s.invincible=.5;z.atkCool=1;
+        spawnFloat(s.px+Math.random()*18-9,s.py-20,`-${dmg}`,'#ff4444');
+        log(`💀 Zombi harapás! -${dmg} HP`,'dmg');
+        if(s.hp<=0){s.hp=0;gameOver();}
+      }
+    }
+    if(z.atkCool>0) z.atkCool-=dt;
+
+    bullets.forEach((b,bi)=>{
+      if(Math.hypot(b.x-z.x,b.y-z.y)<24){
+        const dmg=b.dmg*(s.rageActive>0?1.8:1);
+        z.hp-=dmg;z.hitFlash=.15;
+        spawnParticles(z.x,z.y,6,'#c0392b');
+        spawnFloat(z.x,z.y-20,`-${Math.round(dmg)}`,'#ff6b6b');
+        if(b.special==='explode'){
+          zombies.forEach(z2=>{
+            if(z2!==z&&Math.hypot(z2.x-z.x,z2.y-z.y)<85){
+              z2.hp-=b.dmg*.55;z2.hitFlash=.2;
+              spawnParticles(z2.x,z2.y,7,'#ff6600');
+            }
+          });
+          spawnParticles(z.x,z.y,18,'#ff6600');
+        }
+        if(b.special!=='pierce') bullets.splice(bi,1);
+        if(z.hp<=0) killZombie(z);
+      }
+    });
+  });
+
+  zombies=zombies.filter(z=>z.hp>0);
+  particles=particles.filter(p=>{p.x+=p.vx*60*dt;p.y+=p.vy*60*dt;p.life-=dt;return p.life>0;});
+  floats=floats.filter(f=>{f.y-=42*dt;f.life-=dt;return f.life>0;});
+
+  if(zombies.length===0){
+    s.waveTimer+=dt;
+    if(s.waveTimer>=s.waveDelay){s.waveTimer=0;s.wave++;spawnWave(s.wave);}
+  }
+}
+
+function shoot(){
+  const w=getW();
+  let target=null,minD=Infinity;
+  zombies.forEach(z=>{const d=Math.hypot(z.x-state.px,z.y-state.py);if(d<minD){minD=d;target=z;}});
+  if(!target) return;
+  const n=w.bullets||1;
+  for(let i=0;i<n;i++){
+    const base=Math.atan2(target.y-state.py,target.x-state.px);
+    const spr=(n>1?(i-(n-1)/2)*.2:0)+(Math.random()-.5)*.1;
+    bullets.push({
+      x:state.px,y:state.py,
+      vx:Math.cos(base+spr)*(w.id==='sniper'?13:8),
+      vy:Math.sin(base+spr)*(w.id==='sniper'?13:8),
+      dmg:w.dmg+Math.floor(Math.random()*4),
+      special:w.special,life:w.id==='sniper'?3.2:1.9
+    });
+  }
+}
+
+function killZombie(z){
+  state.kills++;
+  const xp=18+state.wave*4; state.xp+=xp;
+  const gm=Math.ceil((1+Math.floor(state.wave/2))*(getSp().effect==='gemmagnet'?1.5:1));
+  gems+=gm; document.getElementById('gemCount').textContent=gems;
+  if(getSp().effect==='vampire'){state.hp=Math.min(state.maxHp,state.hp+5);spawnFloat(z.x,z.y-35,'+5🩸','#ff2266');}
+  spawnParticles(z.x,z.y,14,'#ff6600');
+  spawnFloat(z.x,z.y-20,`+${xp}XP`,'#ffb300');
+  spawnFloat(z.x,z.y-36,`+${gm}💎`,'#c084fc');
+  log(`☠ Zombi megölve! +${xp}XP +${gm}💎`,'info');
+  if(state.xp>=state.xpNext) levelUp();
+}
+
+function levelUp(){
+  state.level++;
+  state.xp-=state.xpNext;
+  state.xpNext=Math.floor(state.xpNext*1.4);
+  state.maxHp+=15;state.hp=state.maxHp;
+  const gr=10+state.level*3; gems+=gr;
+  document.getElementById('gemCount').textContent=gems;
+  log(`⭐ SZINTLÉPÉS! Szint ${state.level} | +${gr} 💎`,'lvl');
+  screenFlash('#c084fc',.35);
+  shopPaused=true;
+  document.getElementById('lvlUpInfo').textContent=`Szint ${state.level} | HP: ${state.maxHp} | Seb: ${getW().dmg}`;
+  document.getElementById('lvlGemAmt').innerHTML=`<b style="font-size:1.4rem">+${gr}</b>&nbsp;<span class="gem-txt"> Gemet kaptál!</span>`;
+  document.getElementById('levelUpScreen').style.display='flex';
+}
+function closeLevelUp(){document.getElementById('levelUpScreen').style.display='none';shopPaused=false;}
+
+function gameOver(){
+  state.running=false;
+  if(state.kills>bestKill) bestKill=state.kills;
+  if(state.level>bestLvl) bestLvl=state.level;
+  if(gems>bestGem) bestGem=gems;
+  document.getElementById('bestKill').textContent=bestKill;
+  document.getElementById('bestLvl').textContent=bestLvl;
+  document.getElementById('bestGem').textContent=bestGem;
+  document.getElementById('goStats').textContent=
+    `Szint:${state.level} | Ölt:${state.kills} | Hullám:${state.wave} | Gem:${gems}💎`;
+  document.getElementById('gameOver').style.display='flex';
+}
+
+// ══════════════════════════════════════════════
+//  SHOP
+// ══════════════════════════════════════════════
+function openShop(){
+  shopPaused=true;
+  document.getElementById('shopModal').classList.add('open');
+  document.getElementById('shopGemDisplay').textContent=gems;
+  renderShop(currentTab);
+}
+function openShopFromLvl(){closeLevelUp();openShop();}
+function closeShop(){document.getElementById('shopModal').classList.remove('open');shopPaused=false;}
+function switchTab(t){
+  currentTab=t;
+  document.querySelectorAll('.shop-tab').forEach((el,i)=>{
+    el.classList.toggle('active',['weapons','armor','boots','special'][i]===t);
+  });
+  renderShop(t);
+}
+
+function renderShop(tab){
+  const grid=document.getElementById('shopGrid');
+  grid.innerHTML='';
+  SHOP[tab].forEach(item=>{
+    const owned=inv.owned[tab].includes(item.id);
+    const isEq=inv.equipped[tab]===item.id;
+    const afford=gems>=item.cost;
+    const div=document.createElement('div');
+    div.className='shop-item'+(owned?' owned':'')+(isEq?' equipped-item':'')+((!owned&&!afford)?' cantafford':'');
+
+    let badge='';
+    if(isEq) badge='<span class="item-badge badge-eq">FELSZERELVE</span>';
+    else if(owned) badge='<span class="item-badge badge-owned">MEGVAN</span>';
+    else if(item.rarity==='epic') badge='<span class="item-badge badge-epic">EPIC</span>';
+    else if(item.rarity==='rare') badge='<span class="item-badge badge-rare">RARE</span>';
+
+    let stats='';
+    if(tab==='weapons') stats=`Seb:${item.dmg} | ${item.rate}s${item.bullets>1?' | ×'+item.bullets:''}${item.special?'<br>⚡'+SPECIAL_LABELS[item.special]:''}`;
+    else if(tab==='armor') stats=`Véd:-${item.armor}${item.hpBonus?'<br>+'+item.hpBonus+' HP':''}${item.special?'<br>⚡'+SPECIAL_LABELS[item.special]:''}`;
+    else if(tab==='boots') stats=`Seb:${item.speed}${item.special?'<br>⚡'+SPECIAL_LABELS[item.special]:''}`;
+    else stats=item.effect?'⚡ '+SPECIAL_LABELS[item.effect]:'—';
+
+    let btn='';
+    if(item.cost===0||owned){
+      if(isEq) btn=`<button class="shop-btn eqd-btn" disabled>✓ FELSZERELVE</button>`;
+      else btn=`<button class="shop-btn eq-btn" onclick="equipItem('${tab}','${item.id}')">⚔ FELSZEREL</button>`;
+    } else {
+      btn=`<button class="shop-btn" ${afford?'':'disabled'} onclick="buyItem('${tab}','${item.id}',${item.cost})">💎 ${item.cost} Gem</button>`;
+    }
+
+    div.innerHTML=`${badge}<div class="item-icon">${item.icon}</div><div class="item-name">${item.name}</div><div class="item-desc">${item.desc}</div><div class="item-stats">${stats}</div>${btn}`;
+    grid.appendChild(div);
+  });
+}
+
+function buyItem(tab,id,cost){
+  if(gems<cost) return;
+  gems-=cost;
+  inv.owned[tab].push(id);
+  document.getElementById('gemCount').textContent=gems;
+  document.getElementById('shopGemDisplay').textContent=gems;
+  const item=SHOP[tab].find(i=>i.id===id);
+  log(`🛒 Megvetted: ${item.name} (-${cost}💎)`,'shop');
+  equipItem(tab,id);
+}
+
+function equipItem(tab,id){
+  inv.equipped[tab]=id;
+  if(state){
+    const w=getW(),a=getA(),b=getB();
+    state.damage=w.dmg; state.fireRate=w.rate; state.speed=b.speed;
+    const newMax=100+(a.hpBonus||0);
+    if(newMax>state.maxHp){state.hp+=newMax-state.maxHp;state.maxHp=newMax;}
+  }
+  renderShop(tab);
+  updateEquippedPanel();
+  updateUI();
+}
+
+// ══════════════════════════════════════════════
+//  DRAW
+// ══════════════════════════════════════════════
+let flashAlpha=0,flashColor='#fff';
+function screenFlash(c,a){flashColor=c;flashAlpha=a;}
+
+function draw(){
+  ctx.fillStyle='#0d1117'; ctx.fillRect(0,0,W,H);
+  ctx.strokeStyle='rgba(255,255,255,.022)'; ctx.lineWidth=1;
+  for(let x=0;x<W;x+=40){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke();}
+  for(let y=0;y<H;y+=40){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();}
+
+  particles.forEach(p=>{
+    ctx.globalAlpha=Math.max(0,p.life);
+    ctx.fillStyle=p.color;ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fill();
+  });
+  ctx.globalAlpha=1;
+
+  bullets.forEach(b=>{
+    ctx.save();
+    const sn=b.special==='pierce';
+    ctx.shadowColor=sn?'#00ffff':b.special==='explode'?'#ff6600':'#ffff00';
+    ctx.shadowBlur=sn?18:10;
+    ctx.fillStyle=sn?'#00ffff':b.special==='explode'?'#ff8800':'#ffe566';
+    ctx.beginPath();ctx.arc(b.x,b.y,sn?5:3.5,0,Math.PI*2);ctx.fill();
+    ctx.restore();
+  });
+
+  zombies.forEach(z=>{
+    ctx.save();
+    if(z.hitFlash>0) ctx.filter='brightness(3) saturate(0)';
+    if(imgZombie.complete&&imgZombie.naturalWidth){
+      ctx.drawImage(imgZombie,z.x-z.w/2,z.y-z.h/2,z.w,z.h);
+    } else {
+      ctx.fillStyle=z.hitFlash>0?'#fff':'#3a7a30';
+      ctx.fillRect(z.x-16,z.y-20,32,40);
+      ctx.fillStyle='#0d1117';ctx.fillRect(z.x-8,z.y-22,16,10);
+    }
+    ctx.restore();
+    const bw=40,bh=5;
+    ctx.fillStyle='#1a1e28';ctx.fillRect(z.x-bw/2,z.y-z.h/2-11,bw,bh);
+    ctx.fillStyle=z.hp/z.maxHp>.5?'#2ecc71':z.hp/z.maxHp>.25?'#e67e22':'#c0392b';
+    ctx.fillRect(z.x-bw/2,z.y-z.h/2-11,bw*(z.hp/z.maxHp),bh);
+  });
+
+  ctx.save();
+  if(state.rageActive>0){ctx.shadowColor='#ff4400';ctx.shadowBlur=22;}
+  if(state.invincible>0&&Math.floor(state.invincible*10)%2===0) ctx.globalAlpha=.33;
+  if(imgPlayer.complete&&imgPlayer.naturalWidth){
+    ctx.drawImage(imgPlayer,state.px-24,state.py-24,48,48);
+  } else {
+    ctx.fillStyle=state.rageActive>0?'#ff4400':'#4a90e2';
+    ctx.fillRect(state.px-16,state.py-20,32,40);
+    ctx.fillStyle='#0d1117';ctx.fillRect(state.px-8,state.py-22,16,10);
+  }
+  ctx.restore();
+
+  if(state.shieldUp){
+    ctx.save();
+    ctx.strokeStyle='rgba(80,180,255,.75)';ctx.lineWidth=3;
+    ctx.shadowColor='#4af';ctx.shadowBlur=14;
+    ctx.beginPath();ctx.arc(state.px,state.py,29,0,Math.PI*2);ctx.stroke();
+    ctx.restore();
+  }
+
+  ctx.save();
+  ctx.strokeStyle=state.rageActive>0?'rgba(255,100,0,.5)':'rgba(57,255,20,.22)';
+  ctx.lineWidth=2;ctx.beginPath();ctx.arc(state.px,state.py+18,14,0,Math.PI*2);ctx.stroke();
+  ctx.restore();
+
+  floats.forEach(f=>{
+    ctx.save();ctx.globalAlpha=Math.min(1,f.life);ctx.fillStyle=f.color;
+    ctx.font='bold 12px "Share Tech Mono",monospace';ctx.textAlign='center';
+    ctx.shadowColor=f.color;ctx.shadowBlur=8;ctx.fillText(f.text,f.x,f.y);ctx.restore();
+  });
+
+  if(flashAlpha>0){
+    ctx.save();ctx.globalAlpha=flashAlpha;ctx.fillStyle=flashColor;ctx.fillRect(0,0,W,H);ctx.restore();
+    flashAlpha=Math.max(0,flashAlpha-.024);
+  }
+
+  if(zombies.length===0&&state.running){
+    const prog=state.waveTimer/state.waveDelay;
+    ctx.fillStyle='rgba(255,179,0,.08)';ctx.fillRect(0,H-5,W*prog,5);
+    ctx.fillStyle='#ffb300';ctx.fillRect(0,H-5,W*prog,3);
+    ctx.save();ctx.fillStyle='rgba(255,179,0,.55)';ctx.font='10px "Share Tech Mono",monospace';
+    ctx.textAlign='center';ctx.fillText(`Következő hullám: ${Math.ceil(state.waveDelay-state.waveTimer)}s`,W/2,H-10);ctx.restore();
+  }
+
+  if(state.rageActive>0){
+    ctx.save();
+    ctx.fillStyle='rgba(255,80,0,.8)';ctx.fillRect(10,H-20,155*(state.rageActive/3),7);
+    ctx.strokeStyle='#ff4400';ctx.lineWidth=1;ctx.strokeRect(10,H-20,155,7);
+    ctx.fillStyle='#ff8844';ctx.font='9px "Share Tech Mono",monospace';
+    ctx.fillText('😤 RAGE',14,H-24);ctx.restore();
+  }
+  if(getSp().effect==='shield'&&!state.shieldUp&&state.shieldCool>0){
+    const p=1-state.shieldCool/10;
+    ctx.save();ctx.fillStyle='rgba(80,180,255,.5)';ctx.fillRect(10,H-34,80*p,5);
+    ctx.strokeStyle='#4af';ctx.lineWidth=1;ctx.strokeRect(10,H-34,80,5);
+    ctx.fillStyle='rgba(80,180,255,.7)';ctx.font='9px "Share Tech Mono",monospace';
+    ctx.fillText('🔵 TÖLT',14,H-38);ctx.restore();
+  }
+}
+
+// ══════════════════════════════════════════════
+//  UI
+// ══════════════════════════════════════════════
+function updateUI(){
+  if(!state) return;
+  const s=state;
+  document.getElementById('hpVal').textContent=`${Math.ceil(s.hp)}/${s.maxHp}`;
+  document.getElementById('hpBar').style.width=(s.hp/s.maxHp*100)+'%';
+  document.getElementById('xpVal').textContent=`${s.xp}/${s.xpNext}`;
+  document.getElementById('xpBar').style.width=(s.xp/s.xpNext*100)+'%';
+  document.getElementById('stVal').textContent=Math.ceil(s.stamina);
+  document.getElementById('stBar').style.width=(s.stamina/s.maxSt*100)+'%';
+  document.getElementById('lvlVal').textContent=s.level;
+  document.getElementById('dmgVal').textContent=s.damage;
+  document.getElementById('spdVal').textContent=s.speed.toFixed(1);
+  document.getElementById('rateVal').textContent=s.fireRate.toFixed(2)+'s';
+  document.getElementById('killVal').textContent=s.kills;
+  document.getElementById('waveVal').textContent=s.wave;
+}
+
+function updateEquippedPanel(){
+  const w=getW(),a=getA(),b=getB(),sp=getSp();
+  document.getElementById('eq-weapon').textContent=w.name;
+  document.getElementById('eq-weapon-stat').textContent=`Seb:${w.dmg} | ${w.rate}s`;
+  document.getElementById('eq-armor').textContent=a.name;
+  document.getElementById('eq-armor-stat').textContent=`Véd:-${a.armor} | +${a.hpBonus||0}HP`;
+  document.getElementById('eq-boots').textContent=b.name;
+  document.getElementById('eq-boots-stat').textContent=`Seb:${b.speed}`;
+  document.getElementById('eq-special').textContent=sp.name;
+  document.getElementById('eq-special-stat').textContent=sp.effect?SPECIAL_LABELS[sp.effect]:'—';
+}
+
+function spawnParticles(x,y,n,color){
+  for(let i=0;i<n;i++){
+    const a=Math.random()*Math.PI*2,sp=1+Math.random()*3;
+    particles.push({x,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,life:.5+Math.random()*.4,color,r:2+Math.random()*3});
+  }
+}
+function spawnFloat(x,y,text,color){floats.push({x,y,text,color,life:1.3});}
+function log(msg,cls=''){
+  const box=document.getElementById('logBox');
+  const d=document.createElement('div');
+  if(cls) d.className=cls; d.textContent=msg; box.prepend(d);
+  while(box.children.length>55) box.removeChild(box.lastChild);
+}
+
+document.addEventListener('keydown',e=>{
+  keys[e.key]=true;
+  if(['b','B'].includes(e.key)){
+    if(document.getElementById('shopModal').classList.contains('open')) closeShop();
+    else if(state&&state.running) openShop();
+  }
+  if([' ','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key)) e.preventDefault();
+});
+document.addEventListener('keyup',e=>{keys[e.key]=false;});
+</script>
+</body>
+</html>
